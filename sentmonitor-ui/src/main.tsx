@@ -24,12 +24,18 @@ import {
   Menu,
   Server,
   Copy,
+  Sun,
+  Moon,
+  Bell,
+  Download,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./theme.css";
 
 type Status = "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
 type Entry = {
+  history: { at: number; status: Status }[];
   id: number;
   status: Status;
   minutes: Record<number, number>;
@@ -48,6 +54,8 @@ type Entry = {
   };
 };
 type Metric = {
+  deadlocked: number;
+  lost: number;
   at: number;
   cpu: number;
   heap: number;
@@ -57,6 +65,7 @@ type Metric = {
   gc: number;
 };
 type Data = {
+  services: Service[];
   entries: Entry[];
   now: number;
   demo: boolean;
@@ -64,9 +73,37 @@ type Data = {
   storage: string;
   metrics: Metric[];
 };
-const pages = ["Issues", "Sensors", "Runtime", "Simulator"] as const;
+type Flow = {
+  sensorId: string;
+  connection: "CONNECTED" | "DISCONNECTED" | "UNKNOWN";
+  lastData: number;
+  bytes: number;
+  messages: number;
+  published: number;
+  failures: number;
+  parseErrors: number;
+};
+type Service = {
+  environment: string;
+  service: string;
+  instance: string;
+  seen: number;
+  metrics: Metric[];
+  flows: Flow[];
+  alerts: string[];
+};
+const identity = (s: Service) =>
+  s.service + " / " + s.instance + " · " + s.environment;
+const pages = [
+  "Issues",
+  "Services",
+  "Sensors",
+  "Runtime",
+  "Alerts",
+  "Simulator",
+] as const;
 type Page = (typeof pages)[number];
-const icons = [Layers, Radio, ChartNoAxesCombined, FlaskConical];
+const icons = [Layers, Server, Radio, ChartNoAxesCombined, Bell, FlaskConical];
 const num = (n: number) => n.toLocaleString("en-US");
 const time = (n: number) =>
   new Date(n).toLocaleTimeString("en-GB", {
@@ -165,8 +202,18 @@ function Trend({
             tabIndex={0}
             aria-label={t + " " + error + " errors " + warn + " warnings"}
           >
-            <i style={{ height: (warn / max) * 100 + "%" }} />
-            <b style={{ height: (error / max) * 100 + "%" }} />
+            <i
+              style={{
+                height: (warn / max) * 100 + "%",
+                minHeight: warn ? 1 : 0,
+              }}
+            />
+            <b
+              style={{
+                height: (error / max) * 100 + "%",
+                minHeight: error ? 1 : 0,
+              }}
+            />
             <em>
               {t} · {error} errors · {warn} warnings
             </em>
@@ -184,15 +231,31 @@ function Badge({ status }: { status: Status }) {
 }
 function Details({
   e,
+  data,
   close,
   action,
 }: {
   e: Entry;
+  data: Data;
   close: () => void;
   action: (s: string) => Promise<void>;
 }) {
   const [copied, set] = useState(false);
   const issue = e.issue;
+  const sources = data.services.filter(
+    (s) =>
+      s.service === issue.key.service &&
+      s.environment === issue.key.environment,
+  );
+  const near =
+    sources.length === 1
+      ? sources[0].metrics
+          .filter((m) => Math.abs(m.at - issue.lastSeen) < 15000)
+          .sort(
+            (a, b) =>
+              Math.abs(a.at - issue.lastSeen) - Math.abs(b.at - issue.lastSeen),
+          )[0]
+      : null;
   const [index, pick] = useState(0);
   const s = issue.samples[index] || issue.samples[0];
   const change = (status: Status) =>
@@ -269,6 +332,15 @@ function Details({
             </React.Fragment>
           ))}
         </dl>
+        {near && (
+          <>
+            <h3>Nearby JVM measurement</h3>
+            <p>
+              {date(near.at)} · {Math.round(near.heap / 1048576)} MB heap ·{" "}
+              {near.threads} threads · {near.blocked} blocked
+            </p>
+          </>
+        )}
         <h3>Latest batch samples</h3>
         <div className="line">
           {issue.samples.map((_, i) => (
@@ -291,6 +363,20 @@ function Details({
             .filter(Boolean)
             .join("\n")}
         </pre>
+        {!!e.history.length && (
+          <>
+            <h3>Status history</h3>
+            {e.history
+              .slice()
+              .reverse()
+              .map((h, i) => (
+                <div className="line history" key={i}>
+                  <Badge status={h.status} />
+                  <small className="right">{date(h.at)}</small>
+                </div>
+              ))}
+          </>
+        )}
       </aside>
     </div>
   );
@@ -306,6 +392,7 @@ function Issues({
   initial: string;
 }) {
   const [q, search] = useState(initial),
+    [environment, byEnvironment] = useState("All environments"),
     [service, byService] = useState("All services"),
     [level, byLevel] = useState("All levels"),
     [tab, choose] = useState("Active"),
@@ -314,6 +401,8 @@ function Issues({
   const matches = data.entries.filter(
     (e) =>
       (service === "All services" || e.issue.key.service === service) &&
+      (environment === "All environments" ||
+        e.issue.key.environment === environment) &&
       (level === "All levels" || e.issue.severity === level) &&
       [
         title(e),
@@ -341,7 +430,23 @@ function Issues({
     <>
       <div className="heading">
         <h1>Issues</h1>
-        <div className="right">
+        <div className="right line">
+          <button
+            disabled={!rows.length}
+            onClick={() => {
+              const file = new Blob([JSON.stringify(rows, null, 2)], {
+                type: "application/json",
+              });
+              const a = document.createElement("a");
+              a.download = "sentmonitor-issues.json";
+              a.href = URL.createObjectURL(file);
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            }}
+          >
+            <Download size={15} />
+            Export
+          </button>
           <Select
             label="Period"
             value={period}
@@ -377,6 +482,15 @@ function Issues({
             onChange={(e) => search(e.target.value)}
           />
         </div>
+        <Select
+          label="Environment"
+          value={environment}
+          options={[
+            "All environments",
+            ...new Set(data.entries.map((e) => e.issue.key.environment)),
+          ]}
+          change={byEnvironment}
+        />
         <Select
           label="Service"
           value={service}
@@ -453,7 +567,10 @@ function Issues({
     </>
   );
 }
-function Runtime({ metrics }: { metrics: Metric[] }) {
+function Runtime({ data }: { data: Data }) {
+  const [name, select] = useState("Collector JVM");
+  const source = data.services.find((s) => identity(s) === name);
+  const metrics = source?.metrics || data.metrics;
   const last = metrics[metrics.length - 1];
   const fields: [keyof Metric, string, (v: number) => string][] = [
     [
@@ -465,13 +582,26 @@ function Runtime({ metrics }: { metrics: Metric[] }) {
     ["threads", "Live threads", num],
     ["blocked", "Blocked threads", num],
     ["gc", "GC collections", num],
+    ["deadlocked", "Deadlocked threads", num],
+    ["lost", "Dropped or undelivered events", num],
     ["maxHeap", "Heap limit", (v) => Math.round(v / 1048576) + " MB"],
   ];
   return (
     <>
-      <h1>Runtime</h1>
+      <div className="heading">
+        <h1>Runtime</h1>
+        <Select
+          label="JVM"
+          options={["Collector JVM", ...data.services.map(identity)]}
+          value={source ? name : "Collector JVM"}
+          change={select}
+        />
+      </div>
       <p>
-        Collector JVM · Measured every 5 seconds · Up to 10 minutes of history
+        {source && data.now - source.seen > 20000
+          ? "Heartbeat overdue"
+          : "JVM samples"}{" "}
+        · Latest {date(last.at)} · Up to 120 readings
       </p>
       <div className="cards">
         {fields.map(([k, label, format]) => {
@@ -491,7 +621,7 @@ function Runtime({ metrics }: { metrics: Metric[] }) {
                     )
                     .join(" ")}
                   fill="none"
-                  stroke="#4263e8"
+                  stroke="var(--blue)"
                   strokeWidth="2"
                 />
               </svg>
@@ -502,7 +632,197 @@ function Runtime({ metrics }: { metrics: Metric[] }) {
     </>
   );
 }
+function Services({
+  data,
+  alerts,
+  inspect,
+}: {
+  data: Data;
+  alerts: boolean;
+  inspect: (s: string) => void;
+}) {
+  const visible = data.services.filter((s) => !alerts || s.alerts.length);
+  return (
+    <>
+      <h1>{alerts ? "Alerts" : "Services"}</h1>
+      <p>
+        {alerts
+          ? "Current SDK conditions · Automatically clear on recovery"
+          : "Registered SDK instances · Heartbeat timeout 20 seconds"}
+      </p>
+      {!visible.length && (
+        <section className="sim">
+          <h3>
+            {data.services.length
+              ? "No active conditions"
+              : "No SDK heartbeat received"}
+          </h3>
+          {!data.services.length && (
+            <p>
+              Start the example adapter or enable the Spring Boot starter.
+              Simulated issue history alone does not register a service.
+            </p>
+          )}
+        </section>
+      )}
+      {visible.map((s) => {
+        const reading = s.metrics.at(-1)!;
+        const late = data.now - s.seen > 20000;
+        return (
+          <section key={identity(s)} className="sim">
+            <div className="line wrap">
+              <Server size={18} />
+              <h2>{s.service}</h2>
+              <span className={late ? "offline" : "live"}>
+                {late ? "Overdue" : "Online"}
+              </span>
+              <button className="right" onClick={() => inspect(s.service)}>
+                Issues <ChevronRight />
+              </button>
+            </div>
+            <p>
+              {s.environment} · {s.instance} · Last heartbeat {date(s.seen)}
+            </p>
+            {!alerts && (
+              <div className="stats">
+                {Object.entries({
+                  Sensors: s.flows.length,
+                  "Process CPU":
+                    reading.cpu < 0
+                      ? "—"
+                      : (100 * reading.cpu).toFixed(1) + "%",
+                  "Heap used": Math.round(reading.heap / 1048576) + " MB",
+                  Threads: reading.threads,
+                }).map(([l, v]) => (
+                  <div key={l}>
+                    <small>{l}</small>
+                    <strong>{v}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+            {s.alerts.map((a) => (
+              <div key={a} className="line condition">
+                <TriangleAlert size={15} />
+                {a}
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function Flows({
+  data,
+  inspect,
+}: {
+  data: Data;
+  inspect: (s: string) => void;
+}) {
+  const sources = data.services.filter((s) => s.flows.length);
+  const [chosen, select] = useState("");
+  const source = sources.find((s) => identity(s) === chosen) || sources[0];
+  if (!source)
+    return (
+      <p>No flow measurements received. Sensor connectivity is unknown.</p>
+    );
+  const stale = data.now - source.seen > 20000;
+  return (
+    <div className="flows">
+      <div className="heading">
+        <p>
+          Cumulative SDK counters ·{" "}
+          {stale ? "Last known values" : "Since adapter startup"}
+        </p>
+        <Select
+          label="Instance"
+          value={identity(source)}
+          options={sources.map(identity)}
+          change={select}
+        />
+      </div>
+      <section className="table">
+        <table>
+          <thead>
+            <tr>
+              {[
+                "Sensor",
+                "Connection",
+                "Last data",
+                "Received",
+                "Bytes",
+                "Parse errors",
+                "Published",
+                "Publish failures",
+              ].map((t) => (
+                <th key={t}>{t}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {source.flows.map((f) => {
+              const link = stale
+                ? "Unknown"
+                : f.connection === "CONNECTED"
+                  ? "Connected"
+                  : f.connection === "DISCONNECTED"
+                    ? "Disconnected"
+                    : "Unknown";
+              const age = Math.max(
+                0,
+                Math.floor((data.now - f.lastData) / 1000),
+              );
+              return (
+                <tr key={f.sensorId} onClick={() => inspect(f.sensorId)}>
+                  <td>
+                    <button className="issue">{f.sensorId}</button>
+                  </td>
+                  <td>
+                    <span
+                      className={
+                        "line " +
+                        (link === "Connected"
+                          ? "live"
+                          : link === "Disconnected"
+                            ? "offline"
+                            : "")
+                      }
+                    >
+                      {link}
+                    </span>
+                  </td>
+                  <td
+                    className={age > 20 && f.lastData && !stale ? "delay" : ""}
+                  >
+                    {f.lastData ? age + "s ago" : "No data"}
+                  </td>
+                  {[
+                    f.messages,
+                    f.bytes,
+                    f.parseErrors,
+                    f.published,
+                    f.failures,
+                  ].map((n, i) => (
+                    <td key={i}>{num(n)}</td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
 function App() {
+  const [light, theme] = useState(localStorage.getItem("sm-theme") === "light");
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    localStorage.setItem("sm-theme", light ? "light" : "dark");
+  }, [light]);
   const [data, set] = useState<Data>(),
     [page, go] = useState<Page>("Issues"),
     [id, view] = useState(0),
@@ -589,7 +909,7 @@ function App() {
           const Icon = icons[i];
           return p === "Simulator" && !data.demo ? null : (
             <React.Fragment key={p}>
-              {i === 3 && <h4>Development</h4>}
+              {p === "Simulator" && <h4>Development</h4>}
               <button
                 className={p === page ? "active" : ""}
                 onClick={() => navigate(p)}
@@ -597,6 +917,11 @@ function App() {
                 <Icon size={18} />
                 {p}
                 {!i && <b className="right">{active.length}</b>}
+                {p === "Alerts" && (
+                  <b className="right">
+                    {data.services.reduce((t, s) => t + s.alerts.length, 0)}
+                  </b>
+                )}
               </button>
             </React.Fragment>
           );
@@ -626,6 +951,14 @@ function App() {
             <span className={error ? "offline" : "live"}>
               {error ? "Offline" : "Live"}
             </span>
+            <button
+              className="icon"
+              aria-label="Switch theme"
+              title={light ? "Dark theme" : "Light theme"}
+              onClick={() => theme(!light)}
+            >
+              {light ? <Moon /> : <Sun />}
+            </button>
             <button onClick={refresh} className="icon" aria-label="Refresh">
               <RefreshCw size={16} />
             </button>
@@ -636,11 +969,19 @@ function App() {
           {page === "Issues" && (
             <Issues key={query} initial={query} data={data} open={view} />
           )}
-          {page === "Runtime" && <Runtime metrics={data.metrics} />}
+          {page === "Runtime" && <Runtime data={data} />}
+          {(page === "Services" || page === "Alerts") && (
+            <Services
+              data={data}
+              alerts={page === "Alerts"}
+              inspect={(s) => navigate("Issues", s)}
+            />
+          )}
           {page === "Sensors" && (
             <>
               <h1>Sensors</h1>
-              <p>Active issues by sensor. Connection health is not measured.</p>
+              <Flows data={data} inspect={(s) => navigate("Issues", s)} />
+              <h3>Active issues by sensor</h3>
               <div className="cards">
                 {[...sensors].sort().map((s) => {
                   const issues = active.filter(
@@ -714,6 +1055,7 @@ function App() {
       </main>
       {entry && (
         <Details
+          data={data}
           key={entry.id}
           e={entry}
           close={() => view(0)}

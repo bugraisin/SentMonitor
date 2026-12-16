@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.bugraisin</groupId>
   <artifactId>sentmonitor</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.0.0-local</version>
   <packaging>pom</packaging>
   <modules>
     <module>sentmonitor-core</module>
@@ -10,6 +10,8 @@
     <module>sentmonitor-log4j2</module>
     <module>sentmonitor-simulator</module>
     <module>sentmonitor-server</module>
+    <module>sentmonitor-spring-boot-starter</module>
+    <module>sentmonitor-example</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>

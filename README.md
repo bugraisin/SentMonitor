@@ -2,7 +2,16 @@
 
 SentMonitor helps Java developers investigate recurring failures across services and sensors. Its first goal is to turn thousands of repeated exceptions into one actionable issue with a count, a timeline and a small set of sanitized examples.
 
-**Status** — Local demo with a Spring Boot collector, MongoDB, a React and TypeScript dashboard and a separate Log4j2 simulator. Use synthetic data only. The local API has no authentication.
+**1.0.0-local** — A local release for evaluating Java 21 services. The dark dashboard includes issue investigation, service heartbeats, sensor counters, JVM history, active alerts, a simulator and JSON export. The sun or moon button saves a theme preference in this browser. Use synthetic data on a trusted machine. The local API has no authentication.
+
+### Quick start
+
+With Java 21, extract the prebuilt ZIP and run `java -jar sentmonitor-1.0.0-local.jar`. Open [the local dashboard](http://127.0.0.1:8787). In a second terminal run `java -jar example.jar` for a Spring Boot 3.4.0 application with 15 synthetic sensors. The packaged PowerShell script `Run.ps1` starts both. The example intentionally logs errors and sends grouped, masked samples. The server also has its own independent demo generator.
+
+To create a fresh ZIP from source on Windows, run `.\Build-Release.ps1` with Java 21 and Node.js 20 installed. It builds the UI, verifies the reactor, installs the SDK into your local Maven repository and writes the distribution into `release/`.
+
+- [Spring Boot starter and telemetry API](docs/SDK_INTEGRATION.md)
+- [Logging migration guide for code assistants](docs/AI_MIGRATION_GUIDE.md)
 
 ## Start the dashboard
 
@@ -15,14 +24,14 @@ npm.cmd ci
 npm.cmd run build
 Pop-Location
 .\mvnw.cmd clean verify
-java -jar sentmonitor-server/target/sentmonitor.jar --sentmonitor.mongo=mongodb://127.0.0.1:27817
+java -jar sentmonitor-server/target/sentmonitor-1.0.0-local.jar --sentmonitor.mongo=mongodb://127.0.0.1:27817
 ~~~
 
 Open [SentMonitor](http://127.0.0.1:8787). The UI is bundled into the server JAR during the Maven build. Stop the server with Ctrl+C before rebuilding on Windows. Use `docker compose stop` to stop MongoDB without deleting its volume. Omit the Mongo argument to use a local JSON file instead.
 
 The first build and Docker pull need network access. The packaged server and preloaded MongoDB image run locally. The demo generates samples every 15 seconds. Pause it under **Simulator** to examine an issue without new events. Resolve an issue, then generate another matching event to reopen it.
 
-**Runtime** samples the collector JVM every five seconds. Sensor and adapter failures are simulated. The time selector controls the chart, while the issue table displays cumulative totals. The dashboard polls every five seconds.
+**Runtime** shows the collector or a reporting SDK instance. Each retains 120 readings in memory. Services time out after 20 seconds without a heartbeat. Flow counters come from explicit application calls, not passive traffic capture. Sensor and adapter failures in the example are synthetic. The time selector controls the chart, while the table displays cumulative totals. The dashboard polls every five seconds.
 
 ## Send a batch from another JVM
 
@@ -60,7 +69,7 @@ The demo reads the Log4j2 `sensorId` context field. It ignores INFO and lower le
 
 The appender currently aggregates synchronously in memory. Once the issue limit is reached, existing counters continue to update and new keys increment the dropped-event counter. Restarting clears the store.
 
-## Target dashboard workflow
+## Dashboard workflow
 
 A simulator runs one adapter with 15 synthetic sensors. One sensor repeatedly fails to parse a message. A developer opens the issue list, finds the affected sensor and checks when the failure started, how often it occurred and what the JVM was doing at the time.
 

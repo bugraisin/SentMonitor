@@ -3,7 +3,7 @@ package io.github.bugraisin.sentmonitor.server;
 import com.mongodb.client.*;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
-import java.lang.management.ManagementFactory;
+import io.github.bugraisin.sentmonitor.core.Telemetry;
 import java.nio.file.Path;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-@SpringBootApplication
+@SpringBootApplication(exclude = org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration.class)
 @EnableScheduling
 @RestController
 @RequestMapping("/api")
@@ -25,7 +25,8 @@ public class Server {
     private final MongoClient client;
     private final boolean demo;
     private volatile boolean running;
-    private final List<Measurement> metrics = new ArrayList<>();
+    private final List<Telemetry.Reading> metrics = new ArrayList<>();
+    private final Fleet fleet = new Fleet();
 
     public Server(@Value("${sentmonitor.mongo:}") String mongo,
                   @Value("${sentmonitor.file}") String file,
@@ -41,19 +42,17 @@ public class Server {
     @PreDestroy
     void close() { if (client != null) client.close(); }
 
-    record Measurement(long at, double cpu, long heap, long maxHeap, int threads, int blocked, long gc) {}
+    @PostMapping("/pulse")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void pulse(@RequestBody Telemetry.Pulse pulse) {
+        try { fleet.update(pulse, System.currentTimeMillis()); }
+        catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST); }
+        catch (IllegalStateException e) { throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS); }
+    }
 
     @Scheduled(fixedDelay = 5000, initialDelay = 5000)
     synchronized void measure() {
-        var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        var os = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
-        var threads = ManagementFactory.getThreadMXBean();
-        int blocked = (int) Arrays.stream(threads.getThreadInfo(threads.getAllThreadIds()))
-                .filter(Objects::nonNull).filter(t -> t.getThreadState() == Thread.State.BLOCKED).count();
-        long gc = ManagementFactory.getGarbageCollectorMXBeans().stream()
-                .mapToLong(b -> Math.max(0, b.getCollectionCount())).sum();
-        metrics.add(new Measurement(System.currentTimeMillis(), os.getProcessCpuLoad(), heap.getUsed(),
-                heap.getMax(), threads.getThreadCount(), blocked, gc));
+        metrics.add(Telemetry.measure(0));
         if (metrics.size() > 120) metrics.removeFirst();
     }
 
@@ -66,6 +65,7 @@ public class Server {
     synchronized Map<String, Object> dashboard() {
         return Map.of("entries", ledger.entries(), "metrics", List.copyOf(metrics),
                 "demo", demo, "running", running, "storage", client == null ? "Local file" : "MongoDB",
+                "services", fleet.snapshot(System.currentTimeMillis()),
                 "now", System.currentTimeMillis());
     }
 

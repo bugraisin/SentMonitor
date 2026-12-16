@@ -13,7 +13,21 @@ import static java.nio.file.StandardCopyOption.*;
 /** Single-process local storage. Commit a complete next state before exposing it to readers. */
 final class Ledger {
     enum Status { OPEN, ACKNOWLEDGED, RESOLVED }
-    record Entry(int id, Issue issue, Status status, Map<Long, Long> minutes) {}
+    record Change(long at, Status status) {}
+    record Entry(int id, Issue issue, Status status, Map<Long, Long> minutes, List<Change> history) {
+        Entry {
+            if (history == null) history = List.of();
+        }
+    }
+
+    private static List<Change> history(Entry prior, Status next) {
+        if (prior != null && prior.status() == next) return prior.history();
+        var events = new ArrayList<Change>();
+        if (prior != null) events.addAll(prior.history());
+        events.add(new Change(System.currentTimeMillis(), next));
+        if (events.size() > 25) events.removeFirst();
+        return List.copyOf(events);
+    }
     record State(List<Entry> entries, List<UUID> batches) {}
     record Batch(UUID id, List<Issue> issues) {}
     private final ObjectMapper mapper = new ObjectMapper();
@@ -63,7 +77,7 @@ final class Ledger {
         for (int i = 0; i < entries.size(); i++) {
             Entry e = entries.get(i);
             if (e.id() == id) {
-                entries.set(i, new Entry(id, e.issue(), status, e.minutes()));
+                entries.set(i, new Entry(id, e.issue(), status, e.minutes(), history(e, status)));
                 commit(new State(entries, state.batches()));
                 return true;
             }
@@ -111,7 +125,7 @@ final class Ledger {
                         before.occurrences() + incoming.occurrences(), Math.min(before.firstSeen(), incoming.firstSeen()),
                         Math.max(before.lastSeen(), incoming.lastSeen()), newer ? incoming.samples() : before.samples());
             }
-            next.put(incoming.key(), new Entry(id, issue, status, minutes));
+            next.put(incoming.key(), new Entry(id, issue, status, minutes, history(old, status)));
         }
         var ids = new ArrayList<>(state.batches());
         ids.add(batch.id());

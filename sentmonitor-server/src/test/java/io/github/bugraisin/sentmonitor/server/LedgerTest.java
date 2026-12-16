@@ -23,6 +23,8 @@ class LedgerTest {
         var e = db.entries().getFirst();
         assertEquals(9, e.issue().occurrences());
         assertEquals(Ledger.Status.OPEN, e.status());
+        assertEquals(List.of(Ledger.Status.OPEN, Ledger.Status.RESOLVED, Ledger.Status.OPEN),
+                new Ledger(file).entries().getFirst().history().stream().map(Ledger.Change::status).toList());
     }
 
     @Test void invalidBatchDoesNotPartiallyCommit() throws Exception {

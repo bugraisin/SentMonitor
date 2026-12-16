@@ -1,4 +1,6 @@
-# Proposed architecture
+# SentMonitor local architecture
+
+The local release polls the dashboard every five seconds and keeps live service measurements in memory. A single local collector commits issues to a MongoDB snapshot or a JSON file. The diagram describes the target architecture. Server-sent events, shared deployment and external identity management remain future work.
 
 ~~~mermaid
 flowchart LR

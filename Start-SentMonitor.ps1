@@ -2,7 +2,7 @@ param([switch]$Build)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    if ($Build -or !(Test-Path 'sentmonitor-server/target/sentmonitor.jar')) {
+    if ($Build -or !(Test-Path 'sentmonitor-server/target/sentmonitor-1.0.0-local.jar')) {
         Push-Location sentmonitor-ui
         try {
             npm.cmd ci --no-fund --no-audit
@@ -16,5 +16,5 @@ try {
     docker compose up -d --wait
     if ($LASTEXITCODE) { throw 'MongoDB startup failed' }
     Write-Host 'Open http://127.0.0.1:8787 after Spring Boot starts. Press Ctrl+C to stop.'
-    java -jar sentmonitor-server/target/sentmonitor.jar --sentmonitor.mongo=mongodb://127.0.0.1:27817
+    java -jar sentmonitor-server/target/sentmonitor-1.0.0-local.jar --sentmonitor.mongo=mongodb://127.0.0.1:27817
 } finally { Pop-Location }
