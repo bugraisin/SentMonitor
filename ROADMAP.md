@@ -2,9 +2,9 @@
 
 ## 1. Prove issue grouping locally
 
-- [ ] Bootstrap the Java 21 Maven build and test suite.
-- [ ] Generate synthetic failures across 15 sensors.
-- [ ] Test grouping, missing IDs, redaction and bounded sample retention.
+- [x] Bootstrap the Java 21 Maven build and test suite.
+- [x] Simulate 15 sensors with one repeatedly failing sensor.
+- [x] Test grouping, missing IDs, redaction and bounded sample retention.
 
 ## 2. Deliver the first end-to-end issue
 
