@@ -105,11 +105,21 @@ public final class IssueStore {
         return dropped;
     }
 
+    /** Transfer a bounded set of complete buckets to one sender. */
+    public synchronized List<Issue> drain(int limit) {
+        if (limit < 1) throw new IllegalArgumentException("Expected a positive batch size");
+        List<Issue> result = new ArrayList<>();
+        var iterator = buckets.entrySet().iterator();
+        while (iterator.hasNext() && result.size() < limit) {
+            var entry = iterator.next();
+            result.add(entry.getValue().freeze(entry.getKey()));
+            iterator.remove();
+        }
+        return List.copyOf(result);
+    }
+
     public synchronized List<Issue> snapshot() {
-        return buckets.entrySet().stream().map(entry -> {
-            Bucket b = entry.getValue();
-            return new Issue(entry.getKey(), b.severity, b.count, b.first, b.last, List.copyOf(b.samples));
-        }).toList();
+        return buckets.entrySet().stream().map(e -> e.getValue().freeze(e.getKey())).toList();
     }
 
     private static final class Bucket {
@@ -118,5 +128,9 @@ public final class IssueStore {
         long first = Long.MAX_VALUE;
         long last = Long.MIN_VALUE;
         final List<Sample> samples = new ArrayList<>();
+
+        Issue freeze(Key key) {
+            return new Issue(key, severity, count, first, last, List.copyOf(samples));
+        }
     }
 }

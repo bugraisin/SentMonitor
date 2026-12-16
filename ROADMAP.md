@@ -9,13 +9,15 @@
 ## 2. Deliver the first end-to-end issue
 
 - [ ] Integrate the Spring Boot starter and Log4j2 adapter.
-- [ ] Send asynchronous batches to the collector and persist issues in MongoDB.
+- [x] Send asynchronous batches to the collector and persist issues in MongoDB.
 - [ ] Test retries, duplicate delivery, outages and recovery under load.
 
 ## 3. Make failures easy to investigate
 
-- [ ] Build the issue list, detail view and status history.
-- [ ] Add heartbeat, CPU, heap, garbage collection and thread metrics.
+- [x] Build the issue list, detail view and status actions.
+- [ ] Add durable status history.
+- [x] Measure collector CPU, heap, garbage collection and threads.
+- [ ] Add remote application metrics and heartbeat.
 - [ ] Package a local Docker Compose demo and test offline startup with preloaded images.
 - [ ] Publish an English logging and SDK migration guide with examples for code assistants.
 

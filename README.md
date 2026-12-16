@@ -2,9 +2,41 @@
 
 SentMonitor helps Java developers investigate recurring failures across services and sensors. Its first goal is to turn thousands of repeated exceptions into one actionable issue with a count, a timeline and a small set of sanitized examples.
 
-**Status** — Local prototype. The Java core, Log4j2 appender and simulator run in one process. The collector, persistence, Spring Boot starter and React/TypeScript dashboard are planned.
+**Status** — Local demo with a Spring Boot collector, MongoDB, a React and TypeScript dashboard and a separate Log4j2 simulator. Use synthetic data only. The local API has no authentication.
 
-## Run locally
+## Start the dashboard
+
+Use JDK 21, Node.js 20 with npm, and Docker Compose. From the repository root in PowerShell run
+
+~~~powershell
+docker compose up -d --wait
+Push-Location sentmonitor-ui
+npm.cmd ci
+npm.cmd run build
+Pop-Location
+.\mvnw.cmd clean verify
+java -jar sentmonitor-server/target/sentmonitor.jar --sentmonitor.mongo=mongodb://127.0.0.1:27817
+~~~
+
+Open [SentMonitor](http://127.0.0.1:8787). The UI is bundled into the server JAR during the Maven build. Stop the server with Ctrl+C before rebuilding on Windows. Use `docker compose stop` to stop MongoDB without deleting its volume. Omit the Mongo argument to use a local JSON file instead.
+
+The first build and Docker pull need network access. The packaged server and preloaded MongoDB image run locally. The demo generates samples every 15 seconds. Pause it under **Simulator** to examine an issue without new events. Resolve an issue, then generate another matching event to reopen it.
+
+**Runtime** samples the collector JVM every five seconds. Sensor and adapter failures are simulated. The time selector controls the chart, while the issue table displays cumulative totals. The dashboard polls every five seconds.
+
+## Send a batch from another JVM
+
+With the collector running, use a second terminal in the repository root.
+
+~~~powershell
+java -jar sentmonitor-simulator/target/sentmonitor-simulator.jar --publish
+~~~
+
+Filter by `sample-adapter` to see the grouped exception and service-level warning. Each invocation creates a fresh batch. The HTTP sender retries a transient failure twice with the same batch ID. The server remembers the most recent 512 IDs. Failed deliveries after retries increment the sender loss counter. There is no durable client queue.
+
+The local collector is single-process and stores one bounded snapshot in MongoDB. It accepts up to 500 distinct issue keys and three examples per issue per batch. Chart buckets use the last occurrence time in each group. This storage model is for local evaluation only.
+
+## Run the standalone simulator
 
 Use JDK 21. The first build downloads Maven and dependencies. In PowerShell run
 

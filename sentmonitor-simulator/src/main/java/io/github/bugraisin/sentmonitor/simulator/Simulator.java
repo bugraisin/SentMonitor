@@ -4,6 +4,8 @@ import io.github.bugraisin.sentmonitor.core.IssueStore;
 import io.github.bugraisin.sentmonitor.log4j2.IssueAppender;
 import java.util.List;
 import java.util.Locale;
+import io.github.bugraisin.sentmonitor.http.BatchSender;
+import java.net.URI;
 import org.apache.logging.log4j.CloseableThreadContext;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -49,5 +51,11 @@ public final class Simulator {
                     issue.samples().size(), issue.samples().getFirst().message());
         }
         System.out.println("Dropped events: " + store.dropped());
+        if (List.of(args).contains("--publish")) {
+            try (var sender = new BatchSender(store, URI.create("http://127.0.0.1:8787/api/batches"))) {
+                sender.sendNext().join();
+                System.out.println("Published to local SentMonitor");
+            }
+        }
     }
 }

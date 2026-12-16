@@ -9,6 +9,11 @@
   <dependencies>
     <dependency>
       <groupId>io.github.bugraisin</groupId>
+      <artifactId>sentmonitor-http</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.bugraisin</groupId>
       <artifactId>sentmonitor-log4j2</artifactId>
       <version>${project.version}</version>
     </dependency>

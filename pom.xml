@@ -6,8 +6,10 @@
   <packaging>pom</packaging>
   <modules>
     <module>sentmonitor-core</module>
+    <module>sentmonitor-http</module>
     <module>sentmonitor-log4j2</module>
     <module>sentmonitor-simulator</module>
+    <module>sentmonitor-server</module>
   </modules>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
