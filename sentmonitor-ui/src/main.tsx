@@ -32,8 +32,10 @@ import {
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./theme.css";
-import { Integrations, type Config } from "./Integrations";
-import { Settings2 } from "lucide-react";
+import { Integrations, type Config, type Route } from "./Integrations";
+import { Settings2, BookOpen } from "lucide-react";
+import { Connect } from "./Connect";
+import { Guides } from "./Guides";
 
 type Status = "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
 type Entry = {
@@ -88,6 +90,7 @@ type Flow = {
   parseErrors: number;
 };
 type Service = {
+  mappings: Route[];
   heartbeatSeconds: number;
   dataSeconds: number;
   environment: string;
@@ -107,6 +110,7 @@ const pages = [
   "Runtime",
   "Alerts",
   "Integrations",
+  "Guides",
   "Simulator",
 ] as const;
 type Page = (typeof pages)[number];
@@ -117,6 +121,7 @@ const icons = [
   ChartNoAxesCombined,
   Bell,
   Settings2,
+  BookOpen,
   FlaskConical,
 ];
 const num = (n: number) => n.toLocaleString("en-US");
@@ -659,7 +664,11 @@ function Services({
   const visible = data.services.filter((s) => !alerts || s.alerts.length);
   return (
     <>
-      <h1>{alerts ? "Alerts" : "Services"}</h1>
+      {alerts ? (
+        <h1>Alerts</h1>
+      ) : (
+        <Connect services={data.services} now={data.now} />
+      )}
       <p>
         {alerts
           ? "Current SDK conditions · Automatically clear on recovery"
@@ -792,9 +801,13 @@ function Flows({
                 0,
                 Math.floor((data.now - f.lastData) / 1000),
               );
-              const mapping = profile?.routes.find(
+              const override = profile?.routes.find(
                 (r) => r.sensor === f.sensorId,
               );
+              const sdk = source.mappings?.find((r) => r.sensor === f.sensorId);
+              const mapping = override?.host ? override : sdk;
+              const topic =
+                override?.topic || profile?.sharedTopic || sdk?.topic;
               return (
                 <tr key={f.sensorId} onClick={() => inspect(f.sensorId)}>
                   <td>
@@ -804,11 +817,7 @@ function Flows({
                         {mapping.protocol} · {mapping.host}:{mapping.port}
                       </small>
                     )}
-                    {(mapping?.topic || profile?.sharedTopic) && (
-                      <small>
-                        Topic · {mapping?.topic || profile?.sharedTopic}
-                      </small>
-                    )}
+                    {topic && <small>Topic · {topic}</small>}
                   </td>
                   <td>
                     <span
@@ -924,6 +933,8 @@ function App() {
   );
   for (const e of data.entries)
     if (e.issue.key.sensorId) sensors.add(e.issue.key.sensorId);
+  for (const s of data.services)
+    for (const f of s.flows) sensors.add(f.sensorId);
   function navigate(p: Page, q = "") {
     find(q);
     go(p);
@@ -1000,6 +1011,7 @@ function App() {
           </div>
         </header>
         <article>
+          {page === "Guides" && <Guides />}
           {page === "Integrations" && (
             <Integrations
               config={data.profiles}

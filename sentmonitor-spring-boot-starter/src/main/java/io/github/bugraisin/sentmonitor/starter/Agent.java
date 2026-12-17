@@ -23,6 +23,7 @@ final class Agent implements AutoCloseable {
     private final String service, environment, instance;
     private final URI endpoint;
     private final Telemetry telemetry;
+    private final List<Telemetry.Mapping> mappings;
     private final IssueStore store;
     private final BatchSender sender;
     private final IssueAppender appender;
@@ -30,6 +31,8 @@ final class Agent implements AutoCloseable {
 
     Agent(Environment config, Telemetry telemetry) {
         this.telemetry = telemetry;
+        mappings = SensorMappings.read(config);
+        mappings.forEach(m -> telemetry.sensor(m.sensor()));
         service = config.getProperty("sentmonitor.service-name", config.getProperty("spring.application.name", "application"));
         environment = config.getProperty("sentmonitor.environment", "local");
         instance = config.getProperty("sentmonitor.instance", UUID.randomUUID().toString());
@@ -53,7 +56,7 @@ final class Agent implements AutoCloseable {
         try {
             sender.sendNext();
             var pulse = new Telemetry.Pulse(service, environment, instance,
-                    Telemetry.measure(store.dropped() + sender.lostEvents()), telemetry.snapshot());
+                    Telemetry.measure(store.dropped() + sender.lostEvents()), telemetry.snapshot(), mappings);
             var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(2))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(pulse))).build();

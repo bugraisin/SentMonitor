@@ -12,8 +12,16 @@ public final class Telemetry {
                        long published, long failures, long parseErrors) {}
     public record Reading(long at, double cpu, long heap, long maxHeap, int threads, int blocked,
                           long gc, int deadlocked, long lost) {}
+    public record Mapping(String sensor, String protocol, String host, Integer port, String topic) {}
     public record Pulse(String service, String environment, String instance, Reading metric,
-                        List<Flow> flows) {}
+                        List<Flow> flows, List<Mapping> mappings) {
+        public Pulse(String service, String environment, String instance, Reading metric, List<Flow> flows) {
+            this(service,environment,instance,metric,flows,List.of());
+        }
+        public Pulse {
+            mappings = mappings == null ? List.of() : List.copyOf(mappings);
+        }
+    }
     public static final class Channel {
         private volatile Link link = Link.UNKNOWN;
         private volatile long last;

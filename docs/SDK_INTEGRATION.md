@@ -2,6 +2,10 @@
 
 This local release targets Java 21, Spring Boot 3.4.0 and an existing Log4j2 Core backend. The example application is the reference integration. Use synthetic data and a trusted local machine. The API does not authenticate requests.
 
+## Quick start
+
+Add the starter dependency below and set `sentmonitor.enabled=true` in the local profile. The service uses spring.application.name and sends to the local collector by default. Open Services to check the first heartbeat. Dashboard profiles are optional.
+
 ## Install
 
 Run `./mvnw install` from the source root on a connected build machine. In an offline build, mirror the parent POM, core, log4j2, http and spring-boot-starter artifacts and their transitive dependencies in the Maven repository used by the project. The dashboard ZIP alone does not populate Maven caches.
@@ -27,6 +31,10 @@ sentmonitor:
 ~~~
 
 Use a unique instance per process. The default service name comes from `spring.application.name`, with a generated instance ID when omitted. Redaction is a comma-separated list of literal values. It applies to retained samples, not the application's original log files. Never put secrets in labels, sensor IDs, exception text or log parameters.
+
+## Reuse existing configuration
+
+For a list like `adapter.inputs[0].id`, select it once with `sentmonitor.sensors.source=adapter.inputs`. By default the starter reads id, ip, port, protocol and topic at startup. Set shared-topic within the sensors block for a default topic. The full [LLM guide](LLM_INTEGRATION.md) includes a nested-field example. This is optional. Measurements still require application callbacks.
 
 ## Observe sensor activity
 

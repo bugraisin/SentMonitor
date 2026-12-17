@@ -7,7 +7,8 @@ final class Fleet {
     static final long TIMEOUT = 20000;
     private record Id(String environment, String service, String instance) {}
     record Service(String environment, String service, String instance, long seen,
-                   List<Reading> metrics, List<Flow> flows, List<String> alerts, int heartbeatSeconds, int dataSeconds) {}
+                   List<Reading> metrics, List<Flow> flows, List<String> alerts, int heartbeatSeconds, int dataSeconds,
+                   List<Mapping> mappings) {}
     private final Map<Id,Service> services = new LinkedHashMap<>();
 
     private static boolean valid(String s) { return s != null && !s.isBlank() && s.length() <= 128; }
@@ -19,6 +20,9 @@ final class Fleet {
                 || pulse.flows().stream().anyMatch(f -> f == null || !valid(f.sensorId()) || f.connection() == null))
             throw new IllegalArgumentException();
         Id id = new Id(pulse.environment(), pulse.service(), pulse.instance());
+        if (pulse.mappings().size()>128) throw new IllegalArgumentException();
+        if (!pulse.mappings().isEmpty()) Integrations.validate(new Integrations.Profile("sdk","sdk",20,20,"","","",
+                pulse.mappings().stream().map(m->new Integrations.Route(m.sensor(),m.protocol(),m.host(),m.port(),m.topic())).toList()));
         services.values().removeIf(s -> now - s.seen() > 86400000);
         Service prev = services.get(id);
         if (prev == null && services.size() >= 64) throw new IllegalStateException();
@@ -26,7 +30,7 @@ final class Fleet {
         history.add(pulse.metric());
         if (history.size() > 120) history.removeFirst();
         services.put(id, new Service(id.environment(), id.service(), id.instance(), now,
-                List.copyOf(history), List.copyOf(pulse.flows()), List.of(),20,20));
+                List.copyOf(history), List.copyOf(pulse.flows()), List.of(),20,20,pulse.mappings()));
     }
 
     synchronized List<Service> snapshot(long now) {
@@ -51,7 +55,7 @@ final class Fleet {
                         alerts.add(flow.sensorId() + " data stale");
                 }
             }
-            return new Service(s.environment(), s.service(), s.instance(), s.seen(), s.metrics(), s.flows(), alerts,heartbeat,data);
+            return new Service(s.environment(), s.service(), s.instance(), s.seen(), s.metrics(), s.flows(), alerts,heartbeat,data,s.mappings());
         }).toList();
     }
 }

@@ -29,7 +29,11 @@ class ExampleTest {
             assertTrue(collected.contains("S-07"));
             assertFalse(collected.contains("private-demo-field"));
             assertTrue(collected.contains("[redacted]"));
-            assertNotNull(pulses.poll(5,TimeUnit.SECONDS));
+            String first = pulses.poll(5,TimeUnit.SECONDS);
+            assertNotNull(first);
+            assertTrue(first.contains("demo.shared"));
+            assertTrue(first.contains("demo.sensor.02"));
+            assertTrue(first.contains("192.0.2.11"));
             String next = pulses.poll(8,TimeUnit.SECONDS);
             assertNotNull(next);
             assertTrue(next.contains("DISCONNECTED"));

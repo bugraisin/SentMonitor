@@ -1,0 +1,91 @@
+.guides {
+  max-width: 1120px;
+}
+.guide-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 24px 0 16px;
+}
+.guide-list [aria-pressed="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.guide-tools {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--edge);
+  position: sticky;
+  top: 0;
+  background: var(--surface, #fff);
+  border-radius: 10px 10px 0 0;
+}
+.guide-note {
+  line-height: 1.65;
+  border-left: 3px solid var(--blue);
+  margin: 24px 5% 0;
+  padding: 4px 16px;
+  color: var(--secondary, #364257);
+}
+.guides .prose {
+  line-height: 1.75;
+  padding: 24px 5% 36px;
+  max-width: 960px;
+  overflow-wrap: anywhere;
+}
+.prose p,
+.prose li {
+  color: var(--secondary, #364257);
+}
+.prose li {
+  margin: 8px 0;
+}
+.prose h1 {
+  font-size: 24px;
+}
+.prose h2 {
+  margin-top: 30px;
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+  font-size: 19px;
+}
+.prose pre {
+  overflow: auto;
+  white-space: pre;
+  line-height: 1.6;
+}
+.prose button {
+  display: inline;
+  color: var(--blue);
+  border: none;
+  height: auto;
+  padding: 0;
+}
+.guides textarea {
+  display: block;
+  resize: vertical;
+  height: 60vh;
+  width: 90%;
+  margin: 24px 5%;
+  padding: 16px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--edge);
+  font:
+    13px/1.6 Consolas,
+    monospace;
+}
+@media (max-width: 650px) {
+  .guide-tools {
+    position: static;
+    padding: 12px;
+  }
+  .guide-tools code {
+    width: 100%;
+  }
+  .guide-tools .right {
+    margin-left: 0;
+  }
+  .guides .prose {
+    padding: 14px;
+  }
+}

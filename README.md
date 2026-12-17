@@ -11,6 +11,7 @@ With Java 21, extract the prebuilt ZIP and run `java -jar sentmonitor-1.0.0-loca
 To create a fresh ZIP from source on Windows, run `.\Build-Release.ps1` with Java 21 and Node.js 20 installed. It builds the UI, verifies the reactor, installs the SDK into your local Maven repository and writes the distribution into `release/`.
 
 - [Spring Boot starter and telemetry API](docs/SDK_INTEGRATION.md)
+- [Standalone guide for your application's coding assistant](docs/LLM_INTEGRATION.md)
 - [Monitoring profiles and Kafka lab](docs/INTEGRATIONS.md)
 - [Logging migration guide for code assistants](docs/AI_MIGRATION_GUIDE.md)
 

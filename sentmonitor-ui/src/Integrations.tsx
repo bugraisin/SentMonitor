@@ -11,7 +11,7 @@ import {
 import { parse, stringify } from "yaml";
 import "./integrations.css";
 
-type Route = {
+export type Route = {
   sensor: string;
   protocol: string;
   host: string;
@@ -30,6 +30,7 @@ type Profile = {
 };
 export type Config = { revision: number; profiles: Profile[] };
 type Service = {
+  mappings: Route[];
   service: string;
   environment: string;
   flows: { sensorId: string }[];
@@ -304,13 +305,36 @@ export function Integrations({
           </div>
           {!!services.length && (
             <div className="line wrap">
-              <small>Use SDK identity</small>
+              <small>Load SDK settings</small>
               {services.map((s, i) => (
                 <button
                   key={i}
-                  onClick={() =>
-                    update({ service: s.service, environment: s.environment })
-                  }
+                  onClick={() => {
+                    const match = base.profiles.findIndex(
+                      (x) =>
+                        x.service === s.service &&
+                        x.environment === s.environment,
+                    );
+                    const current = base.profiles[match] || {
+                      ...blank(),
+                      service: s.service,
+                      environment: s.environment,
+                    };
+                    const extra = s.flows
+                      .filter(
+                        (f) =>
+                          !current.routes.some((r) => r.sensor === f.sensorId),
+                      )
+                      .map(
+                        (f) =>
+                          s.mappings?.find((r) => r.sensor === f.sensorId) ||
+                          route(f.sensorId),
+                      );
+                    load(match, {
+                      ...current,
+                      routes: [...current.routes, ...extra].slice(0, 128),
+                    });
+                  }}
                 >
                   {s.environment} / {s.service}
                 </button>
@@ -346,7 +370,12 @@ export function Integrations({
                     ...p.routes,
                     ...[...seen]
                       .filter((id) => !p.routes.some((r) => r.sensor === id))
-                      .map((id) => route(id)),
+                      .map(
+                        (id) =>
+                          loaded
+                            .flatMap((s) => s.mappings || [])
+                            .find((r) => r.sensor === id) || route(id),
+                      ),
                   ].slice(0, 128),
                 })
               }

@@ -1,0 +1,56 @@
+.connect {
+  padding: 24px;
+  margin: 16px 0;
+}
+.connect h3 {
+  margin: 24px 0 12px;
+}
+.connect .snippet {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.connect .snippet .line {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.connect pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  user-select: all;
+}
+.connect small {
+  line-height: 1.6;
+}
+.connect details {
+  margin: 14px 0;
+}
+.connect summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--blue);
+}
+.connect-fields {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin-bottom: 8px;
+}
+.connect-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.connect input {
+  padding: 10px;
+  border: 1px solid var(--edge);
+  background: var(--surface, white);
+  border-radius: 6px;
+  color: var(--bright, #192338);
+  min-width: 0;
+  font-size: 13px;
+}
