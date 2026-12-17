@@ -50,30 +50,13 @@ const route = (sensor = ""): Route => ({
 });
 const blank = (): Profile => ({
   service: "",
-  environment: "demo",
+  environment: "local",
   heartbeatSeconds: 20,
   dataSeconds: 20,
   brokers: "",
   group: "",
   sharedTopic: "",
   routes: [],
-});
-const sample = (): Profile => ({
-  ...blank(),
-  service: "stream-adapter",
-  brokers: "127.0.0.1:29092",
-  group: "demo-reader",
-  sharedTopic: "demo.shared",
-  routes: [
-    { ...route("S-01"), host: "192.0.2.10", port: 4001 },
-    {
-      ...route("S-02"),
-      protocol: "UDP",
-      host: "192.0.2.11",
-      port: 4002,
-      topic: "demo.sensor.02",
-    },
-  ],
 });
 function fromYaml(text: string): Profile {
   if (text.length > 100000) throw Error();
@@ -249,7 +232,6 @@ export function Integrations({
               </option>
             ))}
           </select>
-          <button onClick={() => load(-1, sample())}>Load Kafka demo</button>
           <label className="file">
             <Upload size={15} />
             Import YAML
@@ -265,7 +247,7 @@ export function Integrations({
                   load(-1, incoming);
                 } catch {
                   say(
-                    "Use the SentMonitor profile format. Export the Kafka demo for a template.",
+                    "Use the SentMonitor profile format. Export a profile for a template.",
                   );
                 }
               }}
@@ -288,8 +270,8 @@ export function Integrations({
             </span>
           </div>
           <div className="fields">
-            {field("environment", "Environment", "demo")}
-            {field("service", "Service ID", "stream-adapter")}
+            {field("environment", "Environment", "local")}
+            {field("service", "Service ID", "Spring application name")}
             {(["heartbeatSeconds", "dataSeconds"] as const).map((k, i) => (
               <label key={k}>
                 {i ? "Data timeout (s)" : "Heartbeat timeout (s)"}
@@ -350,7 +332,7 @@ export function Integrations({
           <div className="fields kafka">
             {field("brokers", "Bootstrap servers", "Optional · host:port")}
             {field("group", "Consumer group", "Optional")}
-            {field("sharedTopic", "Default topic", "Optional · demo.shared")}
+            {field("sharedTopic", "Default topic", "Optional · shared topic")}
           </div>
           <small>
             Live reads use the collector’s allowed PLAINTEXT brokers (
@@ -394,19 +376,6 @@ export function Integrations({
             Leave a topic empty to inherit the default. Addresses are labels for
             SDK observations. No direct device connections.
           </p>
-          {!p.routes.length && (
-            <button
-              onClick={() =>
-                update({
-                  routes: Array.from({ length: 15 }, (_, i) =>
-                    route("S-" + String(i + 1).padStart(2, "0")),
-                  ),
-                })
-              }
-            >
-              Create 15 sensor rows
-            </button>
-          )}
           {p.routes.length > 0 && (
             <div className="mappings">
               {p.routes.map((r, i) => (

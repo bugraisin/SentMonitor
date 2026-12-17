@@ -42,7 +42,7 @@ const guides = [
     file: "INTEGRATIONS.md",
     body: profiles,
     icon: Network,
-    help: "Configure monitoring profiles and reproduce the local Kafka test.",
+    help: "Configure monitoring profiles and read Kafka offsets.",
   },
 ];
 

@@ -3,7 +3,7 @@
 ## 1. Prove issue grouping locally
 
 - [x] Bootstrap the Java 21 Maven build and test suite.
-- [x] Simulate 15 sensors with one repeatedly failing sensor.
+- [x] Verify sensor isolation in automated tests.
 - [x] Test grouping, missing IDs, redaction and bounded sample retention.
 
 ## 2. Deliver the first end-to-end issue
@@ -18,7 +18,7 @@
 - [x] Add durable status history (last 25 changes per issue).
 - [x] Measure collector CPU, heap, garbage collection and threads.
 - [x] Add application metrics and heartbeat via the starter.
-- [ ] Package a local Docker Compose demo and test offline startup with preloaded images.
+- [ ] Verify offline startup with optional MongoDB.
 - [x] Publish an English logging and SDK migration guide with examples for code assistants.
 
 ## Later

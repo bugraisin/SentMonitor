@@ -156,13 +156,7 @@ header b {
   color: #17233a;
   font-weight: 550;
 }
-.demo {
-  background: #f2f4f8;
-  color: #53647a;
-  padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 12px;
-}
+
 .live,
 .offline {
   gap: 7px;
@@ -565,12 +559,12 @@ h3 {
   gap: 16px;
 }
 .cards section,
-.sim,
+.service-card,
 .sensor {
   padding: 22px;
   height: auto;
 }
-.sim {
+.service-card {
   margin-top: 22px;
 }
 p {
@@ -635,9 +629,7 @@ p {
   .search {
     flex-basis: 100%;
   }
-  .demo {
-    display: none;
-  }
+
   th,
   td {
     padding: 0 9px;

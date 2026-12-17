@@ -4,7 +4,7 @@ The local release polls the dashboard every five seconds and keeps live service 
 
 ~~~mermaid
 flowchart LR
-    A[Java application or simulator] --> B[In-process SDK]
+    A[Java application] --> B[In-process SDK]
     B -->|HTTP batches| C[Spring Boot collector]
     C --> D[(MongoDB)]
     C -->|REST and server-sent events| E[Web dashboard]

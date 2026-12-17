@@ -1,6 +1,6 @@
 # Spring Boot integration · 1.0.0-local
 
-This local release targets Java 21, Spring Boot 3.4.0 and an existing Log4j2 Core backend. The example application is the reference integration. Use synthetic data and a trusted local machine. The API does not authenticate requests.
+This local release targets Java 21, Spring Boot 3.4.0 and an existing Log4j2 Core backend. Use synthetic data and a trusted local machine. The API does not authenticate requests.
 
 ## Quick start
 
@@ -53,6 +53,6 @@ These calls are independent examples. Use no connection flag for connectionless 
 
 ## Verify
 
-Start the collector, then run the example JAR. Check Services for `stream-adapter`, Sensors for 15 synthetic channels, and Runtime for a second JVM. S-12 reports disconnected. S-09 alternates between data and silence. The example emits an error from S-07 and a warning from S-03. Stop the example and wait over 20 seconds. Alerts should report a missed heartbeat. Sensor connectivity then becomes unknown.
+Start the collector and restart the instrumented service. Confirm a new heartbeat in Services, the correct JVM in Runtime and an expected local warning in Issues. Sensor measurements appear only when configured or reported by the service.
 
 The SDK aggregates synchronously, sends up to 100 groups every five seconds on a worker, and retries transient failures twice. Each service accepts 256 pending groups and 128 sensor registrations. Retained samples are limited to three per group. Unsent in-memory groups are not guaranteed across shutdown. Use `sentmonitor.enabled=false` to disable the network agent and appender.

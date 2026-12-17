@@ -23,8 +23,6 @@ public class Server {
 
     private final Ledger ledger;
     private final MongoClient client;
-    private final boolean demo;
-    private volatile boolean running;
     private final List<Telemetry.Reading> metrics = new ArrayList<>();
     private final Fleet fleet = new Fleet();
     private final Integrations integrations;
@@ -32,15 +30,12 @@ public class Server {
     private String brokers;
 
     public Server(@Value("${sentmonitor.mongo:}") String mongo,
-                  @Value("${sentmonitor.file}") String file,
-                  @Value("${sentmonitor.demo}") boolean demo) throws IOException {
-        this.demo = running = demo;
+                  @Value("${sentmonitor.file}") String file) throws IOException {
         client = mongo.isBlank() ? null : MongoClients.create(mongo);
         integrations = new Integrations(Path.of(file + ".profiles.json"), client==null ? null :
-                client.getDatabase("sentmonitor").getCollection(demo ? "demoProfiles" : "profiles"));
+                client.getDatabase("sentmonitor").getCollection("profiles"));
         ledger = client == null ? new Ledger(Path.of(file))
-                : new Ledger(client.getDatabase("sentmonitor").getCollection(demo ? "demo" : "issues"));
-        if (demo && ledger.entries().isEmpty()) Demo.seed(ledger);
+                : new Ledger(client.getDatabase("sentmonitor").getCollection("issues"));
         measure();
     }
 
@@ -61,15 +56,10 @@ public class Server {
         if (metrics.size() > 120) metrics.removeFirst();
     }
 
-    @Scheduled(fixedDelay = 15000, initialDelay = 15000)
-    void simulate() throws IOException {
-        if (running) Demo.tick(ledger);
-    }
-
     @GetMapping("/dashboard")
     synchronized Map<String, Object> dashboard() {
         return Map.of("entries", ledger.entries(), "metrics", List.copyOf(metrics),
-                "demo", demo, "running", running, "storage", client == null ? "Local file" : "MongoDB",
+                "storage", client == null ? "Local file" : "MongoDB",
                 "services", fleet.snapshot(System.currentTimeMillis(),integrations.current().profiles()),
                 "profiles",integrations.current(), "allowedBrokers",brokers,
                 "now", System.currentTimeMillis());
@@ -104,16 +94,5 @@ public class Server {
     @PostMapping(value = "/issues/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     void change(@PathVariable("id") int id, @RequestParam("status") Ledger.Status status) throws IOException {
         if (!ledger.change(id, status)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    }
-
-    @PostMapping(value = "/simulation", consumes = MediaType.APPLICATION_JSON_VALUE)
-    void simulation(@RequestParam("action") String action) throws IOException {
-        if (!demo) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        switch (action) {
-            case "pause" -> running = false;
-            case "resume" -> running = true;
-            case "burst" -> Demo.burst(ledger);
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
     }
 }

@@ -51,7 +51,9 @@ export function Connect({
   services: Instance[];
   now: number;
 }) {
-  const [initial, set] = useState<Set<string> | null>(null);
+  const [initial, set] = useState<Set<string> | null>(() =>
+    services.length ? null : new Set<string>(),
+  );
   const [name, change] = useState("");
   const [source, pick] = useState("");
   const [url, address] = useState(window.location.origin);
@@ -106,8 +108,8 @@ export function Connect({
         <section className="connect">
           <h2>Connect a Spring Boot service</h2>
           <p>
-            Java 21 · Spring Boot 3.4 · Log4j2 Core. Use synthetic data on this
-            local installation. No monitoring profile is required.
+            Java 21 · Spring Boot 3.4 · Log4j2 Core. Connect a trusted local
+            application. No monitoring profile is required.
           </p>
           <h3>1. Add the starter</h3>
           <Snippet label="pom.xml" value={dependency} />

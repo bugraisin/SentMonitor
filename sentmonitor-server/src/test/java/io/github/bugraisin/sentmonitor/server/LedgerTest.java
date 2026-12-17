@@ -9,17 +9,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
     @TempDir Path tmp;
+    static IssueStore.Issue event(long time, int count) {
+        var store = new IssueStore("test", "adapter", 1, 3, List.of());
+        for (int i = 0; i < count; i++) store.record(time, IssueStore.Severity.ERROR, "sensor", "failure", null);
+        return store.snapshot().getFirst();
+    }
+
     @Test void retriesAndReopeningSurviveRestarts() throws Exception {
         var file = tmp.resolve("store.json");
         Ledger db = new Ledger(file);
-        var scenario = Demo.cases.getFirst();
-        var batch = new Ledger.Batch(UUID.randomUUID(), List.of(scenario.sample(50, 5)));
+        var batch = new Ledger.Batch(UUID.randomUUID(), List.of(event(50, 5)));
         db.ingest(batch);
         db.change(1001, Ledger.Status.RESOLVED);
         db = new Ledger(file);
         db.ingest(batch);
         assertEquals(Ledger.Status.RESOLVED, db.entries().getFirst().status());
-        db.ingest(new Ledger.Batch(UUID.randomUUID(), List.of(scenario.sample(51, 4))));
+        db.ingest(new Ledger.Batch(UUID.randomUUID(), List.of(event(51, 4))));
         var e = db.entries().getFirst();
         assertEquals(9, e.issue().occurrences());
         assertEquals(Ledger.Status.OPEN, e.status());
@@ -30,7 +35,7 @@ class LedgerTest {
     @Test void invalidBatchDoesNotPartiallyCommit() throws Exception {
         Ledger db = new Ledger(tmp.resolve("store.json"));
         var items = new ArrayList<IssueStore.Issue>();
-        items.add(Demo.cases.getFirst().sample(50, 5));
+        items.add(event(50, 5));
         items.add(null);
         assertThrows(IllegalArgumentException.class, () -> db.ingest(new Ledger.Batch(UUID.randomUUID(), items)));
         assertTrue(db.entries().isEmpty());

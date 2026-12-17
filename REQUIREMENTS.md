@@ -14,7 +14,7 @@ The primary workflow is investigating failures. Service monitoring provides cont
 | A service sends heartbeats without sensor events | The service is reachable. Unobserved sensors have unknown health. |
 | The collector is unavailable and the queue fills | Application threads continue. SDK memory stays bounded and dropped events are counted. |
 | A sample contains a configured sensitive value | The value is removed before transmission, including in exception messages. |
-| Internet access is disabled | The prepackaged demo runs with local assets and services. |
+| Internet access is disabled | The packaged collector runs with local assets and services. |
 
 ## Developer experience
 

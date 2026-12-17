@@ -5,7 +5,6 @@ import {
   Layers,
   Radio,
   ChartNoAxesCombined,
-  FlaskConical,
   Database,
   ChevronRight,
   ChevronDown,
@@ -15,9 +14,6 @@ import {
   CircleAlert,
   TriangleAlert,
   Check,
-  Pause,
-  Play,
-  Zap,
   X,
   CheckCheck,
   RotateCcw,
@@ -74,8 +70,6 @@ type Data = {
   services: Service[];
   entries: Entry[];
   now: number;
-  demo: boolean;
-  running: boolean;
   storage: string;
   metrics: Metric[];
 };
@@ -111,7 +105,6 @@ const pages = [
   "Alerts",
   "Integrations",
   "Guides",
-  "Simulator",
 ] as const;
 type Page = (typeof pages)[number];
 const icons = [
@@ -122,7 +115,6 @@ const icons = [
   Bell,
   Settings2,
   BookOpen,
-  FlaskConical,
 ];
 const num = (n: number) => n.toLocaleString("en-US");
 const time = (n: number) =>
@@ -582,7 +574,13 @@ function Issues({
             ))}
           </tbody>
         </table>
-        {!rows.length && <p>No matching issues</p>}
+        {!rows.length && (
+          <p>
+            {data.entries.length
+              ? "No matching issues"
+              : "No issues received. Connect a service under Services to start monitoring."}
+          </p>
+        )}
       </section>
     </>
   );
@@ -674,18 +672,15 @@ function Services({
           ? "Current SDK conditions · Automatically clear on recovery"
           : "Registered SDK instances · Configure timeouts in Integrations"}
       </p>
-      {!visible.length && (
-        <section className="sim">
+      {alerts && !visible.length && (
+        <section className="service-card">
           <h3>
             {data.services.length
               ? "No active conditions"
-              : "No SDK heartbeat received"}
+              : "Waiting for the first service"}
           </h3>
           {!data.services.length && (
-            <p>
-              Start the example adapter or enable the Spring Boot starter.
-              Simulated issue history alone does not register a service.
-            </p>
+            <p>Connect a service to see heartbeat and sensor alerts.</p>
           )}
         </section>
       )}
@@ -693,7 +688,7 @@ function Services({
         const reading = s.metrics.at(-1)!;
         const late = data.now - s.seen > s.heartbeatSeconds * 1000;
         return (
-          <section key={identity(s)} className="sim">
+          <section key={identity(s)} className="service-card">
             <div className="line wrap">
               <Server size={18} />
               <h2>{s.service}</h2>
@@ -872,8 +867,8 @@ function App() {
     [id, view] = useState(0),
     [error, fail] = useState(""),
     [menu, toggle] = useState(false),
-    [query, find] = useState(""),
-    [busy, lock] = useState(false);
+    [query, find] = useState("");
+  const initialized = useRef(false);
   const seq = useRef(0);
   async function refresh() {
     const n = ++seq.current;
@@ -882,6 +877,10 @@ function App() {
       if (!res.ok) throw Error();
       const d = await res.json();
       if (n === seq.current) {
+        if (!initialized.current) {
+          initialized.current = true;
+          if (!d.services.length && !d.entries.length) go("Services");
+        }
         set(d);
         fail("");
       }
@@ -905,7 +904,6 @@ function App() {
     };
   }, []);
   async function action(path: string) {
-    lock(true);
     try {
       const r = await fetch("/api" + path, {
         method: "POST",
@@ -916,21 +914,12 @@ function App() {
       await refresh();
     } catch {
       fail("Action failed. Please try again.");
-    } finally {
-      lock(false);
     }
   }
   if (!data) return <p>{error || "Connecting to SentMonitor…"}</p>;
   const entry = data.entries.find((e) => e.id === id);
   const active = data.entries.filter((e) => e.status !== "RESOLVED");
-  const sensors = new Set(
-    data.demo
-      ? Array.from(
-          { length: 15 },
-          (_, i) => "S-" + String(i + 1).padStart(2, "0"),
-        )
-      : [],
-  );
+  const sensors = new Set<string>();
   for (const e of data.entries)
     if (e.issue.key.sensorId) sensors.add(e.issue.key.sensorId);
   for (const s of data.services)
@@ -953,9 +942,8 @@ function App() {
         <h4>Workspace</h4>
         {pages.map((p, i) => {
           const Icon = icons[i];
-          return p === "Simulator" && !data.demo ? null : (
+          return (
             <React.Fragment key={p}>
-              {p === "Simulator" && <h4>Development</h4>}
               <button
                 className={p === page ? "active" : ""}
                 onClick={() => navigate(p)}
@@ -993,7 +981,6 @@ function App() {
           <Server size={16} />
           Local <ChevronRight size={14} /> <b>{page}</b>
           <div className="right line">
-            {data.demo && <span className="demo">Demo data</span>}
             <span className={error ? "offline" : "live"}>
               {error ? "Offline" : "Live"}
             </span>
@@ -1036,7 +1023,7 @@ function App() {
             <>
               <h1>Sensors</h1>
               <Flows data={data} inspect={(s) => navigate("Issues", s)} />
-              <h3>Active issues by sensor</h3>
+              {!!sensors.size && <h3>Active issues by sensor</h3>}
               <div className="cards">
                 {[...sensors].sort().map((s) => {
                   const issues = active.filter(
@@ -1056,54 +1043,6 @@ function App() {
                   );
                 })}
               </div>
-            </>
-          )}
-          {page === "Simulator" && (
-            <>
-              <h1>Simulator</h1>
-              <section className="sim">
-                <h2>Local event stream</h2>
-                <p>
-                  {data.running
-                    ? "Running · A synthetic failure batch every 15 seconds."
-                    : "Paused · No automatic events."}
-                </p>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    action(
-                      "/simulation?action=" +
-                        (data.running ? "pause" : "resume"),
-                    )
-                  }
-                >
-                  {data.running ? <Pause /> : <Play />}
-                  {data.running ? "Pause" : "Resume"}
-                </button>
-              </section>
-              <section className="sim">
-                <h2>Parser burst</h2>
-                <p>
-                  Send 10,000 synthetic parse errors from S-07 as one grouped
-                  issue.
-                </p>
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => action("/simulation?action=burst")}
-                >
-                  <Zap />
-                  Generate 10,000 errors
-                </button>
-                <p>
-                  Recorded for S-07 ·{" "}
-                  {num(
-                    data.entries.find((e) => e.id === 1001)?.issue
-                      .occurrences || 0,
-                  )}{" "}
-                  events
-                </p>
-              </section>
             </>
           )}
         </article>
