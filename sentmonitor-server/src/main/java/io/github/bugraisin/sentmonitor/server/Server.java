@@ -27,12 +27,17 @@ public class Server {
     private volatile boolean running;
     private final List<Telemetry.Reading> metrics = new ArrayList<>();
     private final Fleet fleet = new Fleet();
+    private final Integrations integrations;
+    @Value("${sentmonitor.kafka-brokers:127.0.0.1:29092}")
+    private String brokers;
 
     public Server(@Value("${sentmonitor.mongo:}") String mongo,
                   @Value("${sentmonitor.file}") String file,
                   @Value("${sentmonitor.demo}") boolean demo) throws IOException {
         this.demo = running = demo;
         client = mongo.isBlank() ? null : MongoClients.create(mongo);
+        integrations = new Integrations(Path.of(file + ".profiles.json"), client==null ? null :
+                client.getDatabase("sentmonitor").getCollection(demo ? "demoProfiles" : "profiles"));
         ledger = client == null ? new Ledger(Path.of(file))
                 : new Ledger(client.getDatabase("sentmonitor").getCollection(demo ? "demo" : "issues"));
         if (demo && ledger.entries().isEmpty()) Demo.seed(ledger);
@@ -65,8 +70,27 @@ public class Server {
     synchronized Map<String, Object> dashboard() {
         return Map.of("entries", ledger.entries(), "metrics", List.copyOf(metrics),
                 "demo", demo, "running", running, "storage", client == null ? "Local file" : "MongoDB",
-                "services", fleet.snapshot(System.currentTimeMillis()),
+                "services", fleet.snapshot(System.currentTimeMillis(),integrations.current().profiles()),
+                "profiles",integrations.current(), "allowedBrokers",brokers,
                 "now", System.currentTimeMillis());
+    }
+
+    @PutMapping(value="/profiles", consumes=MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> save(@RequestBody Integrations.Config request) throws IOException {
+        try { return ResponseEntity.ok(integrations.save(request)); }
+        catch (ConcurrentModificationException e) {
+            return ResponseEntity.status(409).body("Settings changed in another window. Reload before editing.");
+        } catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); }
+    }
+
+    @PostMapping(value="/kafka/report", consumes=MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<?> report(@RequestBody Integrations.Profile profile) {
+        try { return ResponseEntity.ok(KafkaReport.read(profile,brokers)); }
+        catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); }
+        catch (Exception e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            return ResponseEntity.status(502).body("Unable to read Kafka metadata. Check broker access, topic names and group permissions.");
+        }
     }
 
     @PostMapping("/batches")

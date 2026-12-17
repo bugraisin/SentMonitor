@@ -32,6 +32,8 @@ import {
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./theme.css";
+import { Integrations, type Config } from "./Integrations";
+import { Settings2 } from "lucide-react";
 
 type Status = "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
 type Entry = {
@@ -65,6 +67,8 @@ type Metric = {
   gc: number;
 };
 type Data = {
+  profiles: Config;
+  allowedBrokers: string;
   services: Service[];
   entries: Entry[];
   now: number;
@@ -84,6 +88,8 @@ type Flow = {
   parseErrors: number;
 };
 type Service = {
+  heartbeatSeconds: number;
+  dataSeconds: number;
   environment: string;
   service: string;
   instance: string;
@@ -100,10 +106,19 @@ const pages = [
   "Sensors",
   "Runtime",
   "Alerts",
+  "Integrations",
   "Simulator",
 ] as const;
 type Page = (typeof pages)[number];
-const icons = [Layers, Server, Radio, ChartNoAxesCombined, Bell, FlaskConical];
+const icons = [
+  Layers,
+  Server,
+  Radio,
+  ChartNoAxesCombined,
+  Bell,
+  Settings2,
+  FlaskConical,
+];
 const num = (n: number) => n.toLocaleString("en-US");
 const time = (n: number) =>
   new Date(n).toLocaleTimeString("en-GB", {
@@ -598,7 +613,7 @@ function Runtime({ data }: { data: Data }) {
         />
       </div>
       <p>
-        {source && data.now - source.seen > 20000
+        {source && data.now - source.seen > source.heartbeatSeconds * 1000
           ? "Heartbeat overdue"
           : "JVM samples"}{" "}
         · Latest {date(last.at)} · Up to 120 readings
@@ -648,7 +663,7 @@ function Services({
       <p>
         {alerts
           ? "Current SDK conditions · Automatically clear on recovery"
-          : "Registered SDK instances · Heartbeat timeout 20 seconds"}
+          : "Registered SDK instances · Configure timeouts in Integrations"}
       </p>
       {!visible.length && (
         <section className="sim">
@@ -667,7 +682,7 @@ function Services({
       )}
       {visible.map((s) => {
         const reading = s.metrics.at(-1)!;
-        const late = data.now - s.seen > 20000;
+        const late = data.now - s.seen > s.heartbeatSeconds * 1000;
         return (
           <section key={identity(s)} className="sim">
             <div className="line wrap">
@@ -728,7 +743,10 @@ function Flows({
     return (
       <p>No flow measurements received. Sensor connectivity is unknown.</p>
     );
-  const stale = data.now - source.seen > 20000;
+  const stale = data.now - source.seen > source.heartbeatSeconds * 1000;
+  const profile = data.profiles.profiles.find(
+    (p) => p.environment === source.environment && p.service === source.service,
+  );
   return (
     <div className="flows">
       <div className="heading">
@@ -774,10 +792,23 @@ function Flows({
                 0,
                 Math.floor((data.now - f.lastData) / 1000),
               );
+              const mapping = profile?.routes.find(
+                (r) => r.sensor === f.sensorId,
+              );
               return (
                 <tr key={f.sensorId} onClick={() => inspect(f.sensorId)}>
                   <td>
                     <button className="issue">{f.sensorId}</button>
+                    {mapping?.host && (
+                      <small>
+                        {mapping.protocol} · {mapping.host}:{mapping.port}
+                      </small>
+                    )}
+                    {(mapping?.topic || profile?.sharedTopic) && (
+                      <small>
+                        Topic · {mapping?.topic || profile?.sharedTopic}
+                      </small>
+                    )}
                   </td>
                   <td>
                     <span
@@ -794,7 +825,11 @@ function Flows({
                     </span>
                   </td>
                   <td
-                    className={age > 20 && f.lastData && !stale ? "delay" : ""}
+                    className={
+                      age > source.dataSeconds && f.lastData && !stale
+                        ? "delay"
+                        : ""
+                    }
                   >
                     {f.lastData ? age + "s ago" : "No data"}
                   </td>
@@ -965,6 +1000,14 @@ function App() {
           </div>
         </header>
         <article>
+          {page === "Integrations" && (
+            <Integrations
+              config={data.profiles}
+              allowed={data.allowedBrokers}
+              services={data.services}
+              refresh={refresh}
+            />
+          )}
           {error && <p role="alert">{error}</p>}
           {page === "Issues" && (
             <Issues key={query} initial={query} data={data} open={view} />

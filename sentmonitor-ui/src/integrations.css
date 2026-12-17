@@ -1,0 +1,116 @@
+.integrations fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.integrations section {
+  padding: 20px;
+  margin: 18px 0;
+}
+.integrations h2 {
+  font-size: 17px;
+}
+.integrations .toolbar {
+  margin: 20px 0 10px;
+}
+.integrations .fields,
+.integrations .mapping {
+  display: grid;
+  gap: 12px;
+}
+.integrations .fields {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 18px 0 10px;
+}
+.integrations .kafka {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.integrations .mapping {
+  grid-template-columns: 1fr 0.85fr 1.4fr 0.75fr 1.75fr auto;
+  align-items: end;
+  margin-top: 12px;
+}
+.integrations label {
+  font-size: 12px;
+  color: var(--mute);
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.integrations label.file {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 550;
+  padding: 8px;
+}
+.integrations .file input {
+  position: absolute;
+  width: 1px;
+  opacity: 0;
+}
+.integrations input,
+.integrations select {
+  border: 1px solid var(--edge);
+  background: var(--surface, white);
+  border-radius: 6px;
+  height: 36px;
+  font-size: 13px;
+  padding: 0 10px;
+  color: var(--bright, #192338);
+  min-width: 0;
+  width: 100%;
+}
+.integrations select {
+  appearance: auto;
+}
+.integrations .toolbar select {
+  width: auto;
+  max-width: 100%;
+}
+.integrations .actions {
+  position: sticky;
+  bottom: 12px;
+  z-index: 1;
+  border: 1px solid var(--edge);
+  background: var(--surface, white);
+  padding: 12px;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px #0002;
+}
+.integrations [role="status"] {
+  font-size: 13px;
+  max-width: 420px;
+}
+.integrations p {
+  font-size: 13px;
+}
+.integrations .table td {
+  height: 39px;
+}
+.integrations button:disabled {
+  cursor: not-allowed;
+}
+.integrations .file:focus-within {
+  outline: 2px solid var(--blue);
+}
+@media (max-width: 940px) {
+  .integrations .mapping,
+  .integrations .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .integrations .mapping {
+    border-top: 1px solid var(--edge);
+    padding-top: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .integrations .actions {
+    position: static;
+  }
+  .integrations .fields {
+    grid-template-columns: 1fr;
+  }
+}
